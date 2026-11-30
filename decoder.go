@@ -185,6 +185,20 @@ func (d *decoder) traverseStruct(v reflect.Value, typ reflect.Type, namespace []
 
 func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx int) (set bool) {
 
+	// A value stored in an interface is not addressable, so it cannot be
+	// written to directly. Decode into an addressable copy of the concrete
+	// value and put it back when at least one field was set. This also covers
+	// typed nil pointers, which the pointer branch replaces with a new value.
+	if current.Kind() == reflect.Interface && !current.IsNil() {
+		concrete := reflect.New(current.Elem().Type()).Elem()
+		concrete.Set(current.Elem())
+		if d.setFieldByType(concrete, namespace, idx) {
+			current.Set(concrete)
+			return true
+		}
+		return false
+	}
+
 	var err error
 	v, kind := ExtractType(current)
 

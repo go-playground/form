@@ -1887,6 +1887,44 @@ func TestInterfaceDecoding(t *testing.T) {
 	Equal(t, b.Iface, "1")
 }
 
+func TestInterfaceDecodingPrefilledValue(t *testing.T) {
+
+	type Inner struct {
+		Name string
+	}
+
+	type Test struct {
+		Iface     interface{}
+		Nested    interface{}
+		Int       interface{}
+		Ptr       interface{}
+		Untouched interface{}
+	}
+
+	value := Test{
+		Iface:     "old",
+		Nested:    Inner{Name: "old"},
+		Int:       1,
+		Ptr:       (*int)(nil),
+		Untouched: "kept",
+	}
+
+	values := url.Values{
+		"Iface":       {"new"},
+		"Nested.Name": {"nested"},
+		"Int":         {"42"},
+		"Ptr":         {"7"},
+	}
+
+	err := NewDecoder().Decode(&value, values)
+	Equal(t, err, nil)
+	Equal(t, value.Iface, "new")
+	Equal(t, value.Nested.(Inner).Name, "nested")
+	Equal(t, value.Int, 42)
+	Equal(t, *value.Ptr.(*int), 7)
+	Equal(t, value.Untouched, "kept")
+}
+
 func TestDecodeArrayBug(t *testing.T) {
 	var data struct {
 		A [2]string
