@@ -38,6 +38,25 @@ func (d *decoder) findAlias(ns string) *recursiveData {
 	return nil
 }
 
+func bracketErrorFormat(key string) string {
+	var insideBracket bool
+	for i := 0; i < len(key); i++ {
+		switch key[i] {
+		case '[':
+			insideBracket = true
+		case ']':
+			if !insideBracket {
+				return errMissingStartBracket
+			}
+			insideBracket = false
+		}
+	}
+	if insideBracket {
+		return errMissingEndBracket
+	}
+	return ""
+}
+
 func (d *decoder) parseMapData() {
 	// already parsed
 	if len(d.dm) > 0 {
@@ -60,24 +79,10 @@ func (d *decoder) parseMapData() {
 	var rd *recursiveData
 	var isNum bool
 
-keyLoop:
 	for k := range d.values {
 		// Validate the whole key before recording any partial indexes.
-		insideBracket = false
-		for i = 0; i < len(k); i++ {
-			switch k[i] {
-			case '[':
-				insideBracket = true
-			case ']':
-				if !insideBracket {
-					d.setError([]byte(k), fmt.Errorf(errMissingStartBracket, k))
-					continue keyLoop
-				}
-				insideBracket = false
-			}
-		}
-		if insideBracket {
-			d.setError([]byte(k), fmt.Errorf(errMissingEndBracket, k))
+		if format := bracketErrorFormat(k); format != "" {
+			d.setError([]byte(k), fmt.Errorf(format, k))
 			continue
 		}
 
@@ -197,6 +202,12 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 	v, kind := ExtractType(current)
 
 	arr, ok := d.values[string(namespace)]
+	if ok {
+		if format := bracketErrorFormat(string(namespace)); format != "" {
+			d.setError(namespace, fmt.Errorf(format, namespace))
+			arr, ok = nil, false
+		}
+	}
 
 	if d.d.customTypeFuncs != nil {
 

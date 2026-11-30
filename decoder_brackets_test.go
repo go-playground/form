@@ -68,6 +68,62 @@ func TestDecoderMalformedBracketKeys(t *testing.T) {
 	}
 }
 
+func TestDecoderMalformedBracketKeysSkipDirectValues(t *testing.T) {
+	var dst struct {
+		Items []string          `form:"Items["`
+		Map   map[string]string `form:"Map[["`
+		Name  string
+	}
+	dst.Items = []string{"keep"}
+	values := url.Values{
+		"Items[":     {"ignored"},
+		"Map[[":      {"ignored"},
+		"Map[[[key]": {"indexed"},
+		"Name":       {"name"},
+	}
+
+	err := NewDecoder().Decode(&dst, values)
+	errs, ok := err.(DecodeErrors)
+	if !ok {
+		t.Fatalf("expected DecodeErrors, got %T: %v", err, err)
+	}
+	Equal(t, len(errs), 2)
+	NotEqual(t, errs["Items["], nil)
+	NotEqual(t, errs["Map[["], nil)
+	Equal(t, dst.Items, []string{"keep"})
+	Equal(t, dst.Map, map[string]string{"key": "indexed"})
+	Equal(t, dst.Name, "name")
+	Equal(t, values, url.Values{
+		"Items[":     {"ignored"},
+		"Map[[":      {"ignored"},
+		"Map[[[key]": {"indexed"},
+		"Name":       {"name"},
+	})
+}
+
+func TestDecoderMalformedBracketKeysSkipDirectCustomType(t *testing.T) {
+	type label string
+	dst := struct {
+		Label label `form:"Label]"`
+		Name  string
+	}{Label: "keep"}
+	decoder := NewDecoder()
+	decoder.RegisterCustomTypeFunc(func([]string) (interface{}, error) {
+		t.Error("custom type function called for a malformed key")
+		return label("unexpected"), nil
+	}, label(""))
+
+	err := decoder.Decode(&dst, url.Values{"Label]": {"ignored"}, "Name": {"name"}})
+	errs, ok := err.(DecodeErrors)
+	if !ok {
+		t.Fatalf("expected DecodeErrors, got %T: %v", err, err)
+	}
+	Equal(t, len(errs), 1)
+	NotEqual(t, errs["Label]"], nil)
+	Equal(t, dst.Label, label("keep"))
+	Equal(t, dst.Name, "name")
+}
+
 func TestDecoderMalformedBracketKeysSkipPartialIndexes(t *testing.T) {
 	var dst struct {
 		Items  []string
