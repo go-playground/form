@@ -117,9 +117,10 @@ func (d *Decoder) SetAnonymousMode(mode AnonymousMode) {
 	d.embedAnonymous = mode == AnonymousEmbed
 }
 
-// SetEmbeddedShadowing sets whether outer struct fields shadow promoted
-// embedded fields while decoding flattened anonymous structs.
-// Default is false to preserve backward compatibility.
+// SetEmbeddedShadowing sets whether direct outer struct fields shadow
+// fields promoted from flattened anonymous structs. The scope is limited
+// to direct outer fields and does not implement all of Go's field
+// resolution rules. Default is false to preserve backward compatibility.
 func (d *Decoder) SetEmbeddedShadowing(enabled bool) {
 	d.embeddedShadowing = enabled
 }

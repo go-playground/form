@@ -220,16 +220,17 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 	var err error
 	v, kind := ExtractType(current)
 
-	arr, ok := d.values[string(namespace)]
-
-	if ok && d.d.embeddedShadowing && len(d.shadowed) > 0 {
-		// when decoding the flattened fields of an embedded struct, keys that
-		// match a field of an outer struct are shadowed by that outer field,
-		// matching Go's embedding shadowing rules.
+	if d.d.embeddedShadowing && len(d.shadowed) > 0 {
+		// When decoding the flattened fields of an embedded struct, a field
+		// shadowed by a direct outer field is skipped entirely. This covers
+		// compound fields whose values arrive through child, indexed or keyed
+		// namespaces rather than a direct value at the field's own namespace.
 		if _, shadow := d.shadowed[string(namespace)]; shadow {
-			arr, ok = nil, false
+			return
 		}
 	}
+
+	arr, ok := d.values[string(namespace)]
 
 	if d.d.customTypeFuncs != nil {
 

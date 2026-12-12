@@ -1943,6 +1943,109 @@ func TestDecoderEmbeddedShadowingNestedAnonymous(t *testing.T) {
 	Equal(t, data.Middle.Innermost.Field, "")
 }
 
+func TestDecoderEmbeddedShadowingCompoundStruct(t *testing.T) {
+
+	type Child struct {
+		X string
+	}
+
+	type Embed struct {
+		Field Child
+	}
+
+	type Outer struct {
+		Embed
+		Field Child
+	}
+
+	decoder := NewDecoder()
+	decoder.SetEmbeddedShadowing(true)
+
+	var flattened Outer
+	err := decoder.Decode(&flattened, url.Values{
+		"Field.X": {"outer"},
+	})
+	Equal(t, err, nil)
+	Equal(t, flattened.Field.X, "outer")
+	Equal(t, flattened.Embed.Field.X, "")
+
+	var both Outer
+	err = decoder.Decode(&both, url.Values{
+		"Field.X":       {"outer"},
+		"Embed.Field.X": {"embedded"},
+	})
+	Equal(t, err, nil)
+	Equal(t, both.Field.X, "outer")
+	Equal(t, both.Embed.Field.X, "embedded")
+}
+
+func TestDecoderEmbeddedShadowingIndexedSlice(t *testing.T) {
+
+	type Embed struct {
+		Field []string
+	}
+
+	type Outer struct {
+		Embed
+		Field []string
+	}
+
+	decoder := NewDecoder()
+	decoder.SetEmbeddedShadowing(true)
+
+	var flattened Outer
+	err := decoder.Decode(&flattened, url.Values{
+		"Field[0]": {"outer"},
+	})
+	Equal(t, err, nil)
+	Equal(t, len(flattened.Field), 1)
+	Equal(t, flattened.Field[0], "outer")
+	Equal(t, len(flattened.Embed.Field), 0)
+
+	var both Outer
+	err = decoder.Decode(&both, url.Values{
+		"Field[0]":       {"outer"},
+		"Embed.Field[0]": {"embedded"},
+	})
+	Equal(t, err, nil)
+	Equal(t, len(both.Field), 1)
+	Equal(t, both.Field[0], "outer")
+	Equal(t, len(both.Embed.Field), 1)
+	Equal(t, both.Embed.Field[0], "embedded")
+}
+
+func TestDecoderEmbeddedShadowingMapKey(t *testing.T) {
+
+	type Embed struct {
+		Field map[string]string
+	}
+
+	type Outer struct {
+		Embed
+		Field map[string]string
+	}
+
+	decoder := NewDecoder()
+	decoder.SetEmbeddedShadowing(true)
+
+	var flattened Outer
+	err := decoder.Decode(&flattened, url.Values{
+		"Field[key]": {"outer"},
+	})
+	Equal(t, err, nil)
+	Equal(t, flattened.Field["key"], "outer")
+	Equal(t, len(flattened.Embed.Field), 0)
+
+	var both Outer
+	err = decoder.Decode(&both, url.Values{
+		"Field[key]":       {"outer"},
+		"Embed.Field[key]": {"embedded"},
+	})
+	Equal(t, err, nil)
+	Equal(t, both.Field["key"], "outer")
+	Equal(t, both.Embed.Field["key"], "embedded")
+}
+
 func TestDecoderAnonymousSeparateIssue31(t *testing.T) {
 	type Embed struct {
 		A string
