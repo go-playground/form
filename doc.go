@@ -63,6 +63,14 @@ symbols
     - Use `[index or key]` for access to index of a slice/array or key for map.
       (eg. `arrayfield[0]`, `mapfield[keyvalue]`)
 
+Embedded field shadowing
+
+    By default, decoding a flattened anonymous struct preserves the historical
+    behavior and allows one key to populate both an outer field and a promoted
+    embedded field. To follow Go's embedding shadowing rules instead, opt in
+    with decoder.SetEmbeddedShadowing(true). Namespaced keys such as
+    "Embedded.Field" still decode into the embedded field.
+
 html
 
     <form method="POST">

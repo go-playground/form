@@ -63,15 +63,16 @@ type dataMap []*recursiveData
 
 // Decoder is the main decode instance
 type Decoder struct {
-	tagName         string
-	mode            Mode
-	structCache     *structCacheMap
-	customTypeFuncs map[reflect.Type]DecodeCustomTypeFunc
-	maxArraySize    int
-	dataPool        *sync.Pool
-	namespacePrefix string
-	namespaceSuffix string
-	embedAnonymous  bool
+	tagName           string
+	mode              Mode
+	structCache       *structCacheMap
+	customTypeFuncs   map[reflect.Type]DecodeCustomTypeFunc
+	maxArraySize      int
+	dataPool          *sync.Pool
+	namespacePrefix   string
+	namespaceSuffix   string
+	embedAnonymous    bool
+	embeddedShadowing bool
 }
 
 // NewDecoder creates a new decoder instance with sane defaults
@@ -114,6 +115,13 @@ func (d *Decoder) SetMode(mode Mode) {
 // its own namespace (e.g. "A.Field"), matching Encoder.SetAnonymousMode.
 func (d *Decoder) SetAnonymousMode(mode AnonymousMode) {
 	d.embedAnonymous = mode == AnonymousEmbed
+}
+
+// SetEmbeddedShadowing sets whether outer struct fields shadow promoted
+// embedded fields while decoding flattened anonymous structs.
+// Default is false to preserve backward compatibility.
+func (d *Decoder) SetEmbeddedShadowing(enabled bool) {
+	d.embeddedShadowing = enabled
 }
 
 // SetNamespacePrefix sets a struct namespace prefix.

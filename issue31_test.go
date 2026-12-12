@@ -14,6 +14,7 @@ func TestDecoderEmbeddedShadowingIssue31(t *testing.T) {
 		Embed
 	}
 	dec := NewDecoder()
+	dec.SetEmbeddedShadowing(true)
 	err := dec.Decode(&data, url.Values{"A": {"one"}})
 	if err != nil {
 		t.Fatal(err)
