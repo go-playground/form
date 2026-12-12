@@ -1877,6 +1877,72 @@ func TestDecoderEmbeddedShadowing(t *testing.T) {
 	Equal(t, b.A.Field, "A Val")
 }
 
+func TestDecoderEmbeddedShadowingNestedStruct(t *testing.T) {
+
+	type Embed struct {
+		Field string
+	}
+
+	type Inner struct {
+		Embed
+		Field string
+	}
+
+	type Wrapper struct {
+		Inner Inner
+	}
+
+	var data Wrapper
+
+	decoder := NewDecoder()
+	decoder.SetEmbeddedShadowing(true)
+
+	err := decoder.Decode(&data, url.Values{
+		"Inner.Field": {"outer"},
+	})
+	Equal(t, err, nil)
+	Equal(t, data.Inner.Field, "outer")
+	Equal(t, data.Inner.Embed.Field, "")
+
+	err = decoder.Decode(&data, url.Values{
+		"Inner.Field":       {"outer"},
+		"Inner.Embed.Field": {"embedded"},
+	})
+	Equal(t, err, nil)
+	Equal(t, data.Inner.Field, "outer")
+	Equal(t, data.Inner.Embed.Field, "embedded")
+}
+
+func TestDecoderEmbeddedShadowingNestedAnonymous(t *testing.T) {
+
+	type Innermost struct {
+		Field string
+	}
+
+	type Middle struct {
+		Innermost
+		Field string
+	}
+
+	type Outer struct {
+		Middle
+		Field string
+	}
+
+	var data Outer
+
+	decoder := NewDecoder()
+	decoder.SetEmbeddedShadowing(true)
+
+	err := decoder.Decode(&data, url.Values{
+		"Field": {"outer"},
+	})
+	Equal(t, err, nil)
+	Equal(t, data.Field, "outer")
+	Equal(t, data.Middle.Field, "")
+	Equal(t, data.Middle.Innermost.Field, "")
+}
+
 func TestDecoderAnonymousSeparateIssue31(t *testing.T) {
 	type Embed struct {
 		A string
