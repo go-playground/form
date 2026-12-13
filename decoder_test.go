@@ -902,6 +902,47 @@ func TestDecoderNativeTime(t *testing.T) {
 	Equal(t, (*test.TimePtr).Equal(tm), true)
 }
 
+func TestDecoderNativeTimeInvalid(t *testing.T) {
+	original := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	dst := struct {
+		Start time.Time
+		End   *time.Time
+		Name  string
+	}{Start: original}
+
+	err := NewDecoder().Decode(&dst, url.Values{
+		"Start": {"bad"},
+		"End":   {"bad"},
+		"Name":  {"updated"},
+	})
+	errs, ok := err.(DecodeErrors)
+	if !ok {
+		t.Fatalf("Decode returned %v, want DecodeErrors", err)
+	}
+	for _, key := range []string{"Start", "End"} {
+		var parseErr *time.ParseError
+		if !errors.As(errs[key], &parseErr) {
+			t.Errorf("%s: got %v, want a time parse error", key, errs[key])
+		}
+	}
+	Equal(t, dst.Start, original)
+	Equal(t, dst.End, nil)
+	Equal(t, dst.Name, "updated")
+}
+
+func TestDecoderNativeTimeEmptyValues(t *testing.T) {
+	original := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	dst := struct {
+		Start time.Time
+		End   *time.Time
+	}{Start: original}
+
+	err := NewDecoder().Decode(&dst, url.Values{"Start": {}, "End": nil})
+	Equal(t, err, nil)
+	Equal(t, dst.Start, original)
+	Equal(t, dst.End, nil)
+}
+
 func TestDecoderErrors(t *testing.T) {
 
 	type TestError struct {

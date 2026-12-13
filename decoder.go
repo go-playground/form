@@ -592,13 +592,14 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 		// if we get here then no custom time function declared so use RFC3339 by default
 		if typ == timeType {
 
-			if !ok || len(arr[idx]) == 0 {
+			if !ok || idx == len(arr) || len(arr[idx]) == 0 {
 				return
 			}
 
 			t, err := time.Parse(time.RFC3339, arr[idx])
 			if err != nil {
 				d.setError(namespace, err)
+				return
 			}
 
 			v.Set(reflect.ValueOf(t))
