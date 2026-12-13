@@ -2,7 +2,6 @@ package form
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"net/url"
 	"reflect"
@@ -12,8 +11,8 @@ import (
 
 const (
 	errArraySize           = "array size of '%d' is larger than the maximum currently set on the decoder of '%d'. To increase this limit please see, SetMaxArraySize(size uint)"
-	errMissingStartBracket = "Invalid formatting for key '%s' missing '[' bracket"
-	errMissingEndBracket   = "Invalid formatting for key '%s' missing ']' bracket"
+	errMissingStartBracket = "invalid formatting for key '%s' missing '[' bracket"
+	errMissingEndBracket   = "invalid formatting for key '%s' missing ']' bracket"
 )
 
 type decoder struct {
@@ -40,6 +39,25 @@ func (d *decoder) findAlias(ns string) *recursiveData {
 	return nil
 }
 
+func bracketErrorFormat(key string) string {
+	var insideBracket bool
+	for i := 0; i < len(key); i++ {
+		switch key[i] {
+		case '[':
+			insideBracket = true
+		case ']':
+			if !insideBracket {
+				return errMissingStartBracket
+			}
+			insideBracket = false
+		}
+	}
+	if insideBracket {
+		return errMissingEndBracket
+	}
+	return ""
+}
+
 func (d *decoder) parseMapData() {
 	// already parsed
 	if len(d.dm) > 0 {
@@ -63,6 +81,11 @@ func (d *decoder) parseMapData() {
 	var isNum bool
 
 	for k := range d.values {
+		// Validate the whole key before recording any partial indexes.
+		if format := bracketErrorFormat(k); format != "" {
+			d.setError([]byte(k), fmt.Errorf(format, k))
+			continue
+		}
 
 		if len(k) > d.maxKeyLen {
 			d.maxKeyLen = len(k)
@@ -76,10 +99,6 @@ func (d *decoder) parseMapData() {
 				insideBracket = true
 				isNum = true
 			case ']':
-
-				if !insideBracket {
-					log.Panicf(errMissingStartBracket, k)
-				}
 
 				if rd = d.findAlias(k[:idx]); rd == nil {
 
@@ -138,11 +157,6 @@ func (d *decoder) parseMapData() {
 				}
 			}
 		}
-
-		// if still inside bracket, that means no ending bracket was ever specified
-		if insideBracket {
-			log.Panicf(errMissingEndBracket, k)
-		}
 	}
 }
 
@@ -189,6 +203,12 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 	v, kind := ExtractType(current)
 
 	arr, ok := d.values[string(namespace)]
+	if ok {
+		if format := bracketErrorFormat(string(namespace)); format != "" {
+			d.setError(namespace, fmt.Errorf(format, namespace))
+			arr, ok = nil, false
+		}
+	}
 
 	if d.d.customTypeFuncs != nil {
 
