@@ -50,6 +50,15 @@ func newStructCacheMap() *structCacheMap {
 	return sc
 }
 
+// Reset drops every parsed struct. The cached parse depends on the tag name, the mode and the
+// tag name function, so a caller that changes any of them has to re-parse instead of reusing it.
+func (s *structCacheMap) Reset() {
+
+	s.lock.Lock()
+	s.m.Store(make(map[reflect.Type]*cachedStruct))
+	s.lock.Unlock()
+}
+
 func (s *structCacheMap) Get(key reflect.Type) (value *cachedStruct, ok bool) {
 	value, ok = s.m.Load().(map[reflect.Type]*cachedStruct)[key]
 	return
