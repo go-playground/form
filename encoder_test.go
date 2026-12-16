@@ -1607,3 +1607,28 @@ func TestOmitEmpty(t *testing.T) {
 	Equal(t, values["x"][0], "0")
 	Equal(t, values["arr[0]"][0], "")
 }
+
+func TestEncoderReparsesWhenConfigChanges(t *testing.T) {
+	type T struct {
+		Field string `form:"form_name" json:"json_name"`
+		Bare  string
+	}
+
+	encoder := NewEncoder()
+	values, err := encoder.Encode(&T{Field: "x", Bare: "y"})
+	Equal(t, err, nil)
+	Equal(t, values["form_name"][0], "x")
+
+	// The cached parse was built from the tag name and mode in force, so changing either has to
+	// drop it; otherwise the encoder keeps using the names it saw first.
+	encoder.SetTagName("json")
+	values, err = encoder.Encode(&T{Field: "x", Bare: "y"})
+	Equal(t, err, nil)
+	Equal(t, values["json_name"][0], "x")
+
+	encoder.SetMode(ModeExplicit)
+	values, err = encoder.Encode(&T{Field: "x", Bare: "y"})
+	Equal(t, err, nil)
+	Equal(t, len(values), 1)
+	Equal(t, values["json_name"][0], "x")
+}
