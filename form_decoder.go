@@ -100,12 +100,14 @@ func NewDecoder() *Decoder {
 // Default is "form"
 func (d *Decoder) SetTagName(tagName string) {
 	d.tagName = tagName
+	d.structCache.Reset()
 }
 
 // SetMode sets the mode the decoder should run
 // Default is ModeImplicit
 func (d *Decoder) SetMode(mode Mode) {
 	d.mode = mode
+	d.structCache.Reset()
 }
 
 // SetAnonymousMode sets how embedded structs are decoded.
