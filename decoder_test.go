@@ -1940,7 +1940,7 @@ func TestDecoderEmbeddedShadowingNestedAnonymous(t *testing.T) {
 	Equal(t, err, nil)
 	Equal(t, data.Field, "outer")
 	Equal(t, data.Middle.Field, "")
-	Equal(t, data.Middle.Innermost.Field, "")
+	Equal(t, data.Innermost.Field, "")
 }
 
 func TestDecoderEmbeddedShadowingCompoundStruct(t *testing.T) {
