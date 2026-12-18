@@ -62,6 +62,8 @@ Usage
 - Use symbol `.` for separating fields/structs. (eg. `structfield.field`)
 - Use `[index or key]` for access to index of a slice/array or key for map. (eg. `arrayfield[0]`, `mapfield[keyvalue]`)
 
+Embedded field shadowing is off by default to preserve backward compatibility. To make direct outer fields shadow fields promoted from flattened anonymous structs, opt in with `decoder.SetEmbeddedShadowing(true)`. This scope is limited to direct outer fields and does not implement all of Go's field resolution rules. Namespaced keys such as `Embedded.Field` still decode into the embedded field.
+
 ```html
 <form method="POST">
   <input type="text" name="Name" value="joeybloggs"/>

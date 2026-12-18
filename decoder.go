@@ -24,6 +24,7 @@ type decoder struct {
 	values    url.Values
 	maxKeyLen int
 	namespace []byte
+	shadowed  map[string]struct{}
 }
 
 func (d *decoder) setError(namespace []byte, err error) {
@@ -162,8 +163,39 @@ func (d *decoder) traverseStruct(v reflect.Value, typ reflect.Type, namespace []
 		namespace = namespace[:l]
 
 		if f.isAnonymous && d.d.embedAnonymous {
+			var saved map[string]struct{}
+			if d.d.embeddedShadowing {
+				// the flattened fields of an embedded struct share the namespace
+				// of the fields of the struct embedding them. Where both exist,
+				// Go's shadowing rules give precedence to the outer field, so the
+				// keys of the outer fields are shadowed while decoding the
+				// embedded struct's flattened fields.
+				saved = d.shadowed
+				d.shadowed = make(map[string]struct{}, len(saved)+len(s.fields))
+				for k := range saved {
+					d.shadowed[k] = struct{}{}
+				}
+				for _, of := range s.fields {
+					if of.isAnonymous {
+						continue
+					}
+					if first {
+						d.shadowed[of.name] = struct{}{}
+					} else {
+						key := make([]byte, 0, len(namespace)+len(of.name)+len(d.d.namespacePrefix)+len(d.d.namespaceSuffix))
+						key = append(key, namespace[:l]...)
+						key = append(key, d.d.namespacePrefix...)
+						key = append(key, of.name...)
+						key = append(key, d.d.namespaceSuffix...)
+						d.shadowed[string(key)] = struct{}{}
+					}
+				}
+			}
 			if d.setFieldByType(v.Field(f.idx), namespace, idx) {
 				set = true
+			}
+			if d.d.embeddedShadowing {
+				d.shadowed = saved
 			}
 		}
 
@@ -187,6 +219,16 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 
 	var err error
 	v, kind := ExtractType(current)
+
+	if d.d.embeddedShadowing && len(d.shadowed) > 0 {
+		// When decoding the flattened fields of an embedded struct, a field
+		// shadowed by a direct outer field is skipped entirely. This covers
+		// compound fields whose values arrive through child, indexed or keyed
+		// namespaces rather than a direct value at the field's own namespace.
+		if _, shadow := d.shadowed[string(namespace)]; shadow {
+			return
+		}
+	}
 
 	arr, ok := d.values[string(namespace)]
 
