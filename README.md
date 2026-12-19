@@ -61,6 +61,7 @@ Usage
 
 - Use symbol `.` for separating fields/structs. (eg. `structfield.field`)
 - Use `[index or key]` for access to index of a slice/array or key for map. (eg. `arrayfield[0]`, `mapfield[keyvalue]`)
+- A [top-level map](example_test.go) uses `[key]` without a field name. For a flat form such as `a=b`, use `url.Values` directly.
 
 ```html
 <form method="POST">
