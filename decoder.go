@@ -569,8 +569,12 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 			mk = reflect.New(typ.Key()).Elem()
 			kv = rd.keys[i]
 
-			if err := d.getMapKey(kv.value, mk, namespace); err != nil {
+			keySet, err := d.getMapKey(kv.value, mk, namespace)
+			if err != nil {
 				d.setError(namespace, err)
+				continue
+			}
+			if !keySet {
 				continue
 			}
 
@@ -619,21 +623,20 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 	return
 }
 
-func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte) (err error) {
+func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte) (set bool, err error) {
 
 	v, kind := ExtractType(current)
 
 	if d.d.customTypeFuncs != nil {
 		if cf, ok := d.d.customTypeFuncs[v.Type()]; ok {
 
-			val, er := cf([]string{key})
-			if er != nil {
-				err = er
-				return
+			val, err := cf([]string{key})
+			if err != nil || val == nil {
+				return false, err
 			}
 
 			v.Set(reflect.ValueOf(val))
-			return
+			return true, nil
 		}
 	}
 
@@ -642,12 +645,12 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 		// If interface would have been set on the struct before decoding,
 		// say to a struct value we would not get here but kind would be struct.
 		v.Set(reflect.ValueOf(key))
-		return
 	case reflect.Pointer:
 		newVal := reflect.New(v.Type().Elem())
-		if err = d.getMapKey(key, newVal.Elem(), namespace); err == nil {
+		if set, err = d.getMapKey(key, newVal.Elem(), namespace); set {
 			v.Set(newVal)
 		}
+		return
 
 	case reflect.String:
 		v.SetString(key)
@@ -763,8 +766,8 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 		v.SetBool(b)
 
 	default:
-		err = fmt.Errorf("unsupported map key '%s', type '%v' namespace '%s'", key, v.Type(), string(namespace))
+		return false, fmt.Errorf("unsupported map key '%s', type '%v' namespace '%s'", key, v.Type(), string(namespace))
 	}
 
-	return
+	return true, nil
 }

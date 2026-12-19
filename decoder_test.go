@@ -2019,6 +2019,31 @@ func TestDecoder_RegisterCustomTypeFunc(t *testing.T) {
 	Equal(t, v.Slice, []customString{"customv1", "customv2"})
 }
 
+func TestDecoder_CustomTypeFuncNilMapKey(t *testing.T) {
+	type label string
+	d := NewDecoder()
+	d.RegisterCustomTypeFunc(func(vals []string) (interface{}, error) {
+		if vals[0] == "skip" {
+			return nil, nil
+		}
+		return label(vals[0]), nil
+	}, label(""))
+
+	var dst struct {
+		Values map[label]int
+		Ptrs   map[*label]int
+	}
+	dst.Values = map[label]int{"": 7}
+	err := d.Decode(&dst, url.Values{
+		"Values[skip]": {"1"},
+		"Values[keep]": {"2"},
+		"Ptrs[skip]":   {"3"},
+	})
+	Equal(t, err, nil)
+	Equal(t, dst.Values, map[label]int{"": 7, "keep": 2})
+	Equal(t, dst.Ptrs, nil)
+}
+
 func TestDecoder_CustomTypeFuncPointerNilValue(t *testing.T) {
 	type User struct {
 		Name string
