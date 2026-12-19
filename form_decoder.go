@@ -9,6 +9,7 @@ import (
 )
 
 // DecodeCustomTypeFunc allows for registering/overriding types to be parsed.
+// Returning nil, nil leaves a field unchanged or skips an entry when decoding a map key.
 type DecodeCustomTypeFunc func([]string) (interface{}, error)
 
 // DecodeErrors is a map of errors encountered during form decoding
