@@ -79,12 +79,14 @@ func NewEncoder() *Encoder {
 // Default is "form"
 func (e *Encoder) SetTagName(tagName string) {
 	e.tagName = tagName
+	e.structCache.Reset()
 }
 
 // SetMode sets the mode the encoder should run
 // Default is ModeImplicit
 func (e *Encoder) SetMode(mode Mode) {
 	e.mode = mode
+	e.structCache.Reset()
 }
 
 // SetNamespacePrefix sets a struct namespace prefix.

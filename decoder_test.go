@@ -2240,3 +2240,19 @@ func BenchmarkNestedArrayDecode1000(b *testing.B) {
 		}
 	}
 }
+
+func TestDecoderReparsesWhenConfigChanges(t *testing.T) {
+	type T struct {
+		Field string `form:"form_name" json:"json_name"`
+	}
+
+	decoder := NewDecoder()
+	var first T
+	Equal(t, decoder.Decode(&first, url.Values{"form_name": {"x"}}), nil)
+	Equal(t, first.Field, "x")
+
+	decoder.SetTagName("json")
+	var second T
+	Equal(t, decoder.Decode(&second, url.Values{"json_name": {"z"}}), nil)
+	Equal(t, second.Field, "z")
+}
