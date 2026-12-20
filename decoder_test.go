@@ -1404,7 +1404,7 @@ func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	err := decoder.Decode(&test, values)
 	NotEqual(t, err, nil)
-	Equal(t, err.Error(), "Field Namespace:Phone[0.Number ERROR:Invalid formatting for key 'Phone[0.Number' missing ']' bracket")
+	Equal(t, err.Error(), "Field Namespace:Phone[0.Number ERROR:invalid formatting for key 'Phone[0.Number' missing ']' bracket")
 
 	i := 1
 	err = decoder.Decode(i, values)
@@ -1436,7 +1436,7 @@ func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	err = decoder.Decode(&test, values)
 	NotEqual(t, err, nil)
-	Equal(t, err.Error(), "Field Namespace:Phone0].Number ERROR:Invalid formatting for key 'Phone0].Number' missing '[' bracket")
+	Equal(t, err.Error(), "Field Namespace:Phone0].Number ERROR:invalid formatting for key 'Phone0].Number' missing '[' bracket")
 
 	values = url.Values{
 		"Phone[[0.Number": []string{"1(111)111-1111"},
@@ -1444,7 +1444,7 @@ func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	err = decoder.Decode(&test, values)
 	NotEqual(t, err, nil)
-	Equal(t, err.Error(), "Field Namespace:Phone[[0.Number ERROR:Invalid formatting for key 'Phone[[0.Number' missing ']' bracket")
+	Equal(t, err.Error(), "Field Namespace:Phone[[0.Number ERROR:invalid formatting for key 'Phone[[0.Number' missing ']' bracket")
 
 	values = url.Values{
 		"Phone0]].Number": []string{"1(111)111-1111"},
@@ -1452,7 +1452,7 @@ func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	err = decoder.Decode(&test, values)
 	NotEqual(t, err, nil)
-	Equal(t, err.Error(), "Field Namespace:Phone0]].Number ERROR:Invalid formatting for key 'Phone0]].Number' missing '[' bracket")
+	Equal(t, err.Error(), "Field Namespace:Phone0]].Number ERROR:invalid formatting for key 'Phone0]].Number' missing '[' bracket")
 
 	// A malformed key from untrusted input must not stop the well-formed
 	// keys from decoding.
@@ -1463,7 +1463,7 @@ func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	err = decoder.Decode(&test, values)
 	NotEqual(t, err, nil)
-	Equal(t, err.Error(), "Field Namespace:Phone[ ERROR:Invalid formatting for key 'Phone[' missing ']' bracket")
+	Equal(t, err.Error(), "Field Namespace:Phone[ ERROR:invalid formatting for key 'Phone[' missing ']' bracket")
 	Equal(t, test.Phone[0].Number, "1(111)111-1111")
 }
 
