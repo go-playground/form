@@ -1382,7 +1382,7 @@ func TestDecodeAllTypes(t *testing.T) {
 	Equal(t, phones[1].Label, "label2")
 }
 
-func TestDecoderPanicsAndBadValues(t *testing.T) {
+func TestDecoderMalformedKeysAndBadValues(t *testing.T) {
 
 	type Phone struct {
 		Number string
@@ -1402,10 +1402,12 @@ func TestDecoderPanicsAndBadValues(t *testing.T) {
 
 	decoder := NewDecoder()
 
-	PanicMatches(t, func() { _ = decoder.Decode(&test, values) }, "Invalid formatting for key 'Phone[0.Number' missing ']' bracket")
+	err := decoder.Decode(&test, values)
+	NotEqual(t, err, nil)
+	Equal(t, err.Error(), "Field Namespace:Phone[0.Number ERROR:invalid formatting for key 'Phone[0.Number' missing ']' bracket")
 
 	i := 1
-	err := decoder.Decode(i, values)
+	err = decoder.Decode(i, values)
 	NotEqual(t, err, nil)
 
 	_, ok := err.(*InvalidDecoderError)
@@ -1432,19 +1434,37 @@ func TestDecoderPanicsAndBadValues(t *testing.T) {
 		"Phone0].Number": []string{"1(111)111-1111"},
 	}
 
-	PanicMatches(t, func() { _ = decoder.Decode(&test, values) }, "Invalid formatting for key 'Phone0].Number' missing '[' bracket")
+	err = decoder.Decode(&test, values)
+	NotEqual(t, err, nil)
+	Equal(t, err.Error(), "Field Namespace:Phone0].Number ERROR:invalid formatting for key 'Phone0].Number' missing '[' bracket")
 
 	values = url.Values{
 		"Phone[[0.Number": []string{"1(111)111-1111"},
 	}
 
-	PanicMatches(t, func() { _ = decoder.Decode(&test, values) }, "Invalid formatting for key 'Phone[[0.Number' missing ']' bracket")
+	err = decoder.Decode(&test, values)
+	NotEqual(t, err, nil)
+	Equal(t, err.Error(), "Field Namespace:Phone[[0.Number ERROR:invalid formatting for key 'Phone[[0.Number' missing ']' bracket")
 
 	values = url.Values{
 		"Phone0]].Number": []string{"1(111)111-1111"},
 	}
 
-	PanicMatches(t, func() { _ = decoder.Decode(&test, values) }, "Invalid formatting for key 'Phone0]].Number' missing '[' bracket")
+	err = decoder.Decode(&test, values)
+	NotEqual(t, err, nil)
+	Equal(t, err.Error(), "Field Namespace:Phone0]].Number ERROR:invalid formatting for key 'Phone0]].Number' missing '[' bracket")
+
+	// A malformed key from untrusted input must not stop the well-formed
+	// keys from decoding.
+	values = url.Values{
+		"Phone[0].Number": []string{"1(111)111-1111"},
+		"Phone[":          []string{"bogus"},
+	}
+
+	err = decoder.Decode(&test, values)
+	NotEqual(t, err, nil)
+	Equal(t, err.Error(), "Field Namespace:Phone[ ERROR:invalid formatting for key 'Phone[' missing ']' bracket")
+	Equal(t, test.Phone[0].Number, "1(111)111-1111")
 }
 
 func TestDecoderMapKeys(t *testing.T) {
