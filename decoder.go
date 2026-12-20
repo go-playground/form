@@ -2,7 +2,6 @@ package form
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"net/url"
 	"reflect"
@@ -62,7 +61,10 @@ func (d *decoder) parseMapData() {
 	var rd *recursiveData
 	var isNum bool
 
+keys:
 	for k := range d.values {
+
+		insideBracket = false
 
 		if len(k) > d.maxKeyLen {
 			d.maxKeyLen = len(k)
@@ -78,7 +80,11 @@ func (d *decoder) parseMapData() {
 			case ']':
 
 				if !insideBracket {
-					log.Panicf(errMissingStartBracket, k)
+					// The key comes from the submitted form values, so a
+					// malformed key is reported as a decode error for that
+					// key instead of panicking.
+					d.setError([]byte(k), fmt.Errorf(errMissingStartBracket, k))
+					continue keys
 				}
 
 				if rd = d.findAlias(k[:idx]); rd == nil {
@@ -141,7 +147,7 @@ func (d *decoder) parseMapData() {
 
 		// if still inside bracket, that means no ending bracket was ever specified
 		if insideBracket {
-			log.Panicf(errMissingEndBracket, k)
+			d.setError([]byte(k), fmt.Errorf(errMissingEndBracket, k))
 		}
 	}
 }
