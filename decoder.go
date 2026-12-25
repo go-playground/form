@@ -237,7 +237,7 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 			return
 		}
 		var u64 uint64
-		if u64, err = strconv.ParseUint(arr[idx], 10, 64); err != nil {
+		if u64, err = strconv.ParseUint(arr[idx], 10, v.Type().Bits()); err != nil {
 			d.setError(namespace, fmt.Errorf("invalid unsigned integer value '%s' type '%v' namespace '%s'", arr[idx], v.Type(), string(namespace)))
 			return
 		}
@@ -285,7 +285,7 @@ func (d *decoder) setFieldByType(current reflect.Value, namespace []byte, idx in
 			return
 		}
 		var i64 int64
-		if i64, err = strconv.ParseInt(arr[idx], 10, 64); err != nil {
+		if i64, err = strconv.ParseInt(arr[idx], 10, v.Type().Bits()); err != nil {
 			d.setError(namespace, fmt.Errorf("invalid integer value '%s' type '%v' namespace '%s'", arr[idx], v.Type(), string(namespace)))
 			return
 		}
@@ -654,7 +654,7 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 
 	case reflect.Uint, reflect.Uint64:
 
-		u64, e := strconv.ParseUint(key, 10, 64)
+		u64, e := strconv.ParseUint(key, 10, v.Type().Bits())
 		if e != nil {
 			err = fmt.Errorf("invalid unsigned integer value '%s' type '%v' namespace '%s'", key, v.Type(), string(namespace))
 			return
@@ -694,7 +694,7 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 
 	case reflect.Int, reflect.Int64:
 
-		i64, e := strconv.ParseInt(key, 10, 64)
+		i64, e := strconv.ParseInt(key, 10, v.Type().Bits())
 		if e != nil {
 			err = fmt.Errorf("invalid integer value '%s' type '%v' namespace '%s'", key, v.Type(), string(namespace))
 			return

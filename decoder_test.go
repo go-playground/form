@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -2238,5 +2239,87 @@ func BenchmarkNestedArrayDecode1000(b *testing.B) {
 		if err := decoder.Decode(&req, urlValues); err != nil {
 			b.Fatal(err)
 		}
+	}
+}
+
+func TestDecodeNativeIntegerOverflow(t *testing.T) {
+	if strconv.IntSize != 32 {
+		t.Skip("native int and uint overflow below 64 bits only on 32-bit platforms")
+	}
+	for _, input := range []string{"2147483648", "-2147483649"} {
+		value := struct{ Value int }{Value: 7}
+		err := NewDecoder().Decode(&value, url.Values{"Value": []string{input}})
+		if err == nil {
+			t.Errorf("int %s: expected overflow error", input)
+		}
+		if value.Value != 7 {
+			t.Errorf("int %s: changed value to %d", input, value.Value)
+		}
+	}
+	value := struct{ Value uint }{Value: 7}
+	err := NewDecoder().Decode(&value, url.Values{"Value": []string{"4294967296"}})
+	if err == nil {
+		t.Error("uint: expected overflow error")
+	}
+	if value.Value != 7 {
+		t.Errorf("uint: changed value to %d", value.Value)
+	}
+
+	limits := struct {
+		Int    int
+		Uint   uint
+		Int64  int64
+		Uint64 uint64
+	}{}
+	err = NewDecoder().Decode(&limits, url.Values{
+		"Int": []string{"2147483647"}, "Uint": []string{"4294967295"},
+		"Int64": []string{"2147483648"}, "Uint64": []string{"4294967296"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limits.Int != 2147483647 || limits.Uint != 4294967295 || limits.Int64 != 2147483648 || limits.Uint64 != 4294967296 {
+		t.Errorf("boundary and 64-bit values changed: %+v", limits)
+	}
+}
+
+func TestDecodeNativeIntegerMapKeyOverflow(t *testing.T) {
+	if strconv.IntSize != 32 {
+		t.Skip("native int and uint overflow below 64 bits only on 32-bit platforms")
+	}
+	for _, key := range []string{"2147483648", "-2147483649"} {
+		value := struct{ Value map[int]string }{}
+		err := NewDecoder().Decode(&value, url.Values{"Value[" + key + "]": []string{"x"}})
+		if err == nil {
+			t.Errorf("int key %s: expected overflow error", key)
+		}
+		if len(value.Value) != 0 {
+			t.Errorf("int key %s: stored as %v", key, value.Value)
+		}
+	}
+	value := struct{ Value map[uint]string }{}
+	err := NewDecoder().Decode(&value, url.Values{"Value[4294967296]": []string{"x"}})
+	if err == nil {
+		t.Error("uint key: expected overflow error")
+	}
+	if len(value.Value) != 0 {
+		t.Errorf("uint key: stored as %v", value.Value)
+	}
+
+	limits := struct {
+		Int    map[int]string
+		Uint   map[uint]string
+		Int64  map[int64]string
+		Uint64 map[uint64]string
+	}{}
+	err = NewDecoder().Decode(&limits, url.Values{
+		"Int[2147483647]": []string{"a"}, "Uint[4294967295]": []string{"b"},
+		"Int64[2147483648]": []string{"c"}, "Uint64[4294967296]": []string{"d"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if limits.Int[2147483647] != "a" || limits.Uint[4294967295] != "b" || limits.Int64[2147483648] != "c" || limits.Uint64[4294967296] != "d" {
+		t.Errorf("boundary and 64-bit keys changed: %+v", limits)
 	}
 }
