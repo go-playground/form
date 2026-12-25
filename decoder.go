@@ -647,7 +647,7 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 
 	case reflect.Uint, reflect.Uint64:
 
-		u64, e := strconv.ParseUint(key, 10, 64)
+		u64, e := strconv.ParseUint(key, 10, v.Type().Bits())
 		if e != nil {
 			err = fmt.Errorf("Invalid Unsigned Integer Value '%s' Type '%v' Namespace '%s'", key, v.Type(), string(namespace))
 			return
@@ -687,7 +687,7 @@ func (d *decoder) getMapKey(key string, current reflect.Value, namespace []byte)
 
 	case reflect.Int, reflect.Int64:
 
-		i64, e := strconv.ParseInt(key, 10, 64)
+		i64, e := strconv.ParseInt(key, 10, v.Type().Bits())
 		if e != nil {
 			err = fmt.Errorf("Invalid Integer Value '%s' Type '%v' Namespace '%s'", key, v.Type(), string(namespace))
 			return
