@@ -3,6 +3,7 @@ package form
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"reflect"
 	"strconv"
@@ -12,6 +13,50 @@ import (
 
 	. "github.com/go-playground/assert/v2"
 )
+
+func TestDecoderSliceIndexOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		initial []string
+	}{
+		{"nil", nil},
+		{"empty", []string{}},
+		{"populated", []string{"unchanged"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var dst struct{ Items []string }
+			if tc.initial != nil {
+				dst.Items = make([]string, len(tc.initial))
+				copy(dst.Items, tc.initial)
+			}
+			decoder := NewDecoder()
+			key := fmt.Sprintf("Items[%d]", math.MaxInt)
+			err := decoder.Decode(&dst, url.Values{key: {"value"}})
+			errs, ok := err.(DecodeErrors)
+			if !ok {
+				t.Fatalf("Decode returned %v, want DecodeErrors", err)
+			}
+			Equal(t, len(errs), 1)
+			if errs["Items"] == nil {
+				t.Fatalf("missing Items error: %v", errs)
+			}
+			Equal(t, errs["Items"].Error(), fmt.Sprintf("invalid slice index '%d'", math.MaxInt))
+			Equal(t, dst.Items, tc.initial)
+
+			var next struct{ Items []string }
+			Equal(t, decoder.Decode(&next, url.Values{"Items[0]": {"valid"}}), nil)
+			Equal(t, next.Items, []string{"valid"})
+		})
+	}
+}
+
+func TestDecoderMaximumIntegerMapKey(t *testing.T) {
+	var dst struct{ Items map[string]string }
+	index := fmt.Sprint(math.MaxInt)
+	err := NewDecoder().Decode(&dst, url.Values{"Items[" + index + "]": {"value"}})
+	Equal(t, err, nil)
+	Equal(t, dst.Items, map[string]string{index: "value"})
+}
 
 // NOTES:
 // - Run "go test" to run tests
@@ -858,6 +903,47 @@ func TestDecoderNativeTime(t *testing.T) {
 	Equal(t, (*test.TimePtr).Equal(tm), true)
 }
 
+func TestDecoderNativeTimeInvalid(t *testing.T) {
+	original := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	dst := struct {
+		Start time.Time
+		End   *time.Time
+		Name  string
+	}{Start: original}
+
+	err := NewDecoder().Decode(&dst, url.Values{
+		"Start": {"bad"},
+		"End":   {"bad"},
+		"Name":  {"updated"},
+	})
+	errs, ok := err.(DecodeErrors)
+	if !ok {
+		t.Fatalf("Decode returned %v, want DecodeErrors", err)
+	}
+	for _, key := range []string{"Start", "End"} {
+		var parseErr *time.ParseError
+		if !errors.As(errs[key], &parseErr) {
+			t.Errorf("%s: got %v, want a time parse error", key, errs[key])
+		}
+	}
+	Equal(t, dst.Start, original)
+	Equal(t, dst.End, nil)
+	Equal(t, dst.Name, "updated")
+}
+
+func TestDecoderNativeTimeEmptyValues(t *testing.T) {
+	original := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	dst := struct {
+		Start time.Time
+		End   *time.Time
+	}{Start: original}
+
+	err := NewDecoder().Decode(&dst, url.Values{"Start": {}, "End": nil})
+	Equal(t, err, nil)
+	Equal(t, dst.Start, original)
+	Equal(t, dst.End, nil)
+}
+
 func TestDecoderErrors(t *testing.T) {
 
 	type TestError struct {
@@ -962,37 +1048,37 @@ func TestDecoderErrors(t *testing.T) {
 			Equal(t, len(err), 30)
 
 			k := err["bool"]
-			Equal(t, k.Error(), "Invalid Boolean Value 'uh-huh' Type 'bool' Namespace 'bool'")
+			Equal(t, k.Error(), "invalid boolean value 'uh-huh' type 'bool' namespace 'bool'")
 
 			k = err["Int"]
-			Equal(t, k.Error(), "Invalid Integer Value 'bad' Type 'int' Namespace 'Int'")
+			Equal(t, k.Error(), "invalid integer value 'bad' type 'int' namespace 'Int'")
 
 			k = err["Int8"]
-			Equal(t, k.Error(), "Invalid Integer Value 'bad' Type 'int8' Namespace 'Int8'")
+			Equal(t, k.Error(), "invalid integer value 'bad' type 'int8' namespace 'Int8'")
 
 			k = err["Int16"]
-			Equal(t, k.Error(), "Invalid Integer Value 'bad' Type 'int16' Namespace 'Int16'")
+			Equal(t, k.Error(), "invalid integer value 'bad' type 'int16' namespace 'Int16'")
 
 			k = err["Int32"]
-			Equal(t, k.Error(), "Invalid Integer Value 'bad' Type 'int32' Namespace 'Int32'")
+			Equal(t, k.Error(), "invalid integer value 'bad' type 'int32' namespace 'Int32'")
 
 			k = err["Uint"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'bad' Type 'uint' Namespace 'Uint'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'bad' type 'uint' namespace 'Uint'")
 
 			k = err["Uint8"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'bad' Type 'uint8' Namespace 'Uint8'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'bad' type 'uint8' namespace 'Uint8'")
 
 			k = err["Uint16"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'bad' Type 'uint16' Namespace 'Uint16'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'bad' type 'uint16' namespace 'Uint16'")
 
 			k = err["Uint32"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'bad' Type 'uint32' Namespace 'Uint32'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'bad' type 'uint32' namespace 'Uint32'")
 
 			k = err["Float32"]
-			Equal(t, k.Error(), "Invalid Float Value 'bad' Type 'float32' Namespace 'Float32'")
+			Equal(t, k.Error(), "invalid float value 'bad' type 'float32' namespace 'Float32'")
 
 			k = err["Float64"]
-			Equal(t, k.Error(), "Invalid Float Value 'bad' Type 'float64' Namespace 'Float64'")
+			Equal(t, k.Error(), "invalid float value 'bad' type 'float64' namespace 'Float64'")
 
 			k = err["String"]
 			Equal(t, k.Error(), "Bad Type Conversion")
@@ -1001,49 +1087,49 @@ func TestDecoderErrors(t *testing.T) {
 			Equal(t, k.Error(), "parsing time \"bad\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"bad\" as \"2006\"")
 
 			k = err["MapBadIntKey"]
-			Equal(t, k.Error(), "Invalid Integer Value 'key' Type 'int' Namespace 'MapBadIntKey'")
+			Equal(t, k.Error(), "invalid integer value 'key' type 'int' namespace 'MapBadIntKey'")
 
 			k = err["MapBadInt8Key"]
-			Equal(t, k.Error(), "Invalid Integer Value 'key' Type 'int8' Namespace 'MapBadInt8Key'")
+			Equal(t, k.Error(), "invalid integer value 'key' type 'int8' namespace 'MapBadInt8Key'")
 
 			k = err["MapBadInt16Key"]
-			Equal(t, k.Error(), "Invalid Integer Value 'key' Type 'int16' Namespace 'MapBadInt16Key'")
+			Equal(t, k.Error(), "invalid integer value 'key' type 'int16' namespace 'MapBadInt16Key'")
 
 			k = err["MapBadInt32Key"]
-			Equal(t, k.Error(), "Invalid Integer Value 'key' Type 'int32' Namespace 'MapBadInt32Key'")
+			Equal(t, k.Error(), "invalid integer value 'key' type 'int32' namespace 'MapBadInt32Key'")
 
 			k = err["MapBadUintKey"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'key' Type 'uint' Namespace 'MapBadUintKey'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'key' type 'uint' namespace 'MapBadUintKey'")
 
 			k = err["MapBadUint8Key"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'key' Type 'uint8' Namespace 'MapBadUint8Key'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'key' type 'uint8' namespace 'MapBadUint8Key'")
 
 			k = err["MapBadUint16Key"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'key' Type 'uint16' Namespace 'MapBadUint16Key'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'key' type 'uint16' namespace 'MapBadUint16Key'")
 
 			k = err["MapBadUint32Key"]
-			Equal(t, k.Error(), "Invalid Unsigned Integer Value 'key' Type 'uint32' Namespace 'MapBadUint32Key'")
+			Equal(t, k.Error(), "invalid unsigned integer value 'key' type 'uint32' namespace 'MapBadUint32Key'")
 
 			k = err["MapBadFloat32Key"]
-			Equal(t, k.Error(), "Invalid Float Value 'key' Type 'float32' Namespace 'MapBadFloat32Key'")
+			Equal(t, k.Error(), "invalid float value 'key' type 'float32' namespace 'MapBadFloat32Key'")
 
 			k = err["MapBadFloat64Key"]
-			Equal(t, k.Error(), "Invalid Float Value 'key' Type 'float64' Namespace 'MapBadFloat64Key'")
+			Equal(t, k.Error(), "invalid float value 'key' type 'float64' namespace 'MapBadFloat64Key'")
 
 			k = err["MapBadBoolKey"]
-			Equal(t, k.Error(), "Invalid Boolean Value 'uh-huh' Type 'bool' Namespace 'MapBadBoolKey'")
+			Equal(t, k.Error(), "invalid boolean value 'uh-huh' type 'bool' namespace 'MapBadBoolKey'")
 
 			k = err["MapBadKeyType"]
-			Equal(t, k.Error(), "Unsupported Map Key '1.4', Type 'complex64' Namespace 'MapBadKeyType'")
+			Equal(t, k.Error(), "unsupported map key '1.4', type 'complex64' namespace 'MapBadKeyType'")
 
 			k = err["BadArrayValue[0]"]
-			Equal(t, k.Error(), "Invalid Integer Value 'badintval' Type 'int' Namespace 'BadArrayValue[0]'")
+			Equal(t, k.Error(), "invalid integer value 'badintval' type 'int' namespace 'BadArrayValue[0]'")
 
 			k = err["OverflowNilArray"]
-			Equal(t, k.Error(), "Array size of '1000' is larger than the maximum currently set on the decoder of '4'. To increase this limit please see, SetMaxArraySize(size uint)")
+			Equal(t, k.Error(), "array size of '1000' is larger than the maximum currently set on the decoder of '4'. To increase this limit please see, SetMaxArraySize(size uint)")
 
 			k = err["OverFlowExistingArray"]
-			Equal(t, k.Error(), "Array size of '1000' is larger than the maximum currently set on the decoder of '4'. To increase this limit please see, SetMaxArraySize(size uint)")
+			Equal(t, k.Error(), "array size of '1000' is larger than the maximum currently set on the decoder of '4'. To increase this limit please see, SetMaxArraySize(size uint)")
 
 			k = err["BadArrayIndex"]
 			Equal(t, k.Error(), "invalid slice index 'bad index'")
@@ -1069,7 +1155,7 @@ func TestDecoderErrors(t *testing.T) {
 			NotEqual(t, e, "")
 
 			k = err["BadMapKey"]
-			Equal(t, k.Error(), "Unsupported Map Key 'badtime', Type 'time.Time' Namespace 'BadMapKey'")
+			Equal(t, k.Error(), "unsupported map key 'badtime', type 'time.Time' namespace 'BadMapKey'")
 		})
 	}
 }
@@ -1502,6 +1588,30 @@ func TestDecoderStructRecursion(t *testing.T) {
 
 }
 
+func TestDecoderSliceStructPreservesValueIndex(t *testing.T) {
+	type ID string
+	type OuterID struct {
+		ID
+	}
+	type TestStruct struct {
+		Outers []OuterID
+	}
+
+	values := url.Values{
+		"Outers": {"id1", "id2"},
+	}
+
+	decoder := NewDecoder()
+	var test TestStruct
+
+	err := decoder.Decode(&test, values)
+	Equal(t, err, nil)
+	Equal(t, test.Outers, []OuterID{
+		{ID: "id1"},
+		{ID: "id2"},
+	})
+}
+
 func TestDecoderFormDecode(t *testing.T) {
 
 	type Struct2 struct {
@@ -1771,6 +1881,34 @@ func TestDecoderEmbedModes(t *testing.T) {
 	Equal(t, err, nil)
 	Equal(t, b.Field, "B Val")
 	Equal(t, b.A.Field, "A Val")
+}
+
+func TestDecoderAnonymousSeparateIssue31(t *testing.T) {
+	type Embed struct {
+		A string
+	}
+	var data struct {
+		A string
+		Embed
+	}
+
+	decoder := NewDecoder()
+	decoder.SetAnonymousMode(AnonymousSeparate)
+
+	err := decoder.Decode(&data, url.Values{
+		"A": {"one"},
+	})
+	Equal(t, err, nil)
+	Equal(t, data.A, "one")
+	Equal(t, data.Embed.A, "")
+
+	err = decoder.Decode(&data, url.Values{
+		"A":       {"one"},
+		"Embed.A": {"two"},
+	})
+	Equal(t, err, nil)
+	Equal(t, data.A, "one")
+	Equal(t, data.Embed.A, "two")
 }
 
 func TestInterfaceDecoding(t *testing.T) {

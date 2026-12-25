@@ -40,7 +40,7 @@ func (e *InvalidDecoderError) Error() string {
 		return "form: Decode(nil)"
 	}
 
-	if e.Type.Kind() != reflect.Ptr {
+	if e.Type.Kind() != reflect.Pointer {
 		return "form: Decode(non-pointer " + e.Type.String() + ")"
 	}
 
@@ -71,6 +71,7 @@ type Decoder struct {
 	dataPool        *sync.Pool
 	namespacePrefix string
 	namespaceSuffix string
+	embedAnonymous  bool
 }
 
 // NewDecoder creates a new decoder instance with sane defaults
@@ -82,6 +83,7 @@ func NewDecoder() *Decoder {
 		structCache:     newStructCacheMap(),
 		maxArraySize:    10000,
 		namespacePrefix: ".",
+		embedAnonymous:  true,
 	}
 
 	d.dataPool = &sync.Pool{New: func() interface{} {
@@ -104,6 +106,14 @@ func (d *Decoder) SetTagName(tagName string) {
 // Default is ModeImplicit
 func (d *Decoder) SetMode(mode Mode) {
 	d.mode = mode
+}
+
+// SetAnonymousMode sets how embedded structs are decoded.
+// Default is AnonymousEmbed, which also fills promoted fields from the
+// parent namespace. AnonymousSeparate only sets an embedded field from
+// its own namespace (e.g. "A.Field"), matching Encoder.SetAnonymousMode.
+func (d *Decoder) SetAnonymousMode(mode AnonymousMode) {
+	d.embedAnonymous = mode == AnonymousEmbed
 }
 
 // SetNamespacePrefix sets a struct namespace prefix.
@@ -159,7 +169,7 @@ func (d *Decoder) Decode(v interface{}, values url.Values) (err error) {
 
 	val := reflect.ValueOf(v)
 
-	if val.Kind() != reflect.Ptr || val.IsNil() {
+	if val.Kind() != reflect.Pointer || val.IsNil() {
 		return &InvalidDecoderError{reflect.TypeOf(v)}
 	}
 
@@ -171,7 +181,7 @@ func (d *Decoder) Decode(v interface{}, values url.Values) (err error) {
 	typ := val.Type()
 
 	if val.Kind() == reflect.Struct && typ != timeType {
-		dec.traverseStruct(val, typ, dec.namespace[0:0])
+		dec.traverseStruct(val, typ, dec.namespace[0:0], 0)
 	} else {
 		dec.setFieldByType(val, dec.namespace[0:0], 0)
 	}
