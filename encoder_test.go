@@ -1607,3 +1607,27 @@ func TestOmitEmpty(t *testing.T) {
 	Equal(t, values["x"][0], "0")
 	Equal(t, values["arr[0]"][0], "")
 }
+
+func TestOmitEmptyNonComparableStruct(t *testing.T) {
+	type Filter struct {
+		Page int
+		Tags []string
+	}
+	type Query struct {
+		Filter Filter `form:",omitempty"`
+	}
+
+	encoder := NewEncoder()
+	values, err := encoder.Encode(Query{})
+	Equal(t, err, nil)
+	Equal(t, len(values), 0)
+
+	values, err = encoder.Encode(Query{Filter: Filter{Page: 2}})
+	Equal(t, err, nil)
+	Equal(t, values.Get("Filter.Page"), "2")
+
+	// A non-nil empty slice still makes the struct non-zero.
+	values, err = encoder.Encode(Query{Filter: Filter{Tags: []string{}}})
+	Equal(t, err, nil)
+	Equal(t, values.Get("Filter.Page"), "0")
+}
