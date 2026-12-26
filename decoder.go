@@ -62,6 +62,7 @@ func (d *decoder) parseMapData() {
 	var rd *recursiveData
 	var isNum bool
 
+	seen := make(map[string]struct{})
 	for k := range d.values {
 
 		if len(k) > d.maxKeyLen {
@@ -79,6 +80,22 @@ func (d *decoder) parseMapData() {
 
 				if !insideBracket {
 					log.Panicf(errMissingStartBracket, k)
+				}
+
+				insideBracket = false
+
+				// Siblings share a collection entry. Record its prefix once,
+				// but keep scanning each key for nested entries. A key ending
+				// here is already unique in d.values and records itself.
+				if i+1 < len(k) {
+					prefix := k[:i+1]
+					if _, ok := d.values[prefix]; ok {
+						continue
+					}
+					if _, ok := seen[prefix]; ok {
+						continue
+					}
+					seen[prefix] = struct{}{}
 				}
 
 				if rd = d.findAlias(k[:idx]); rd == nil {
@@ -129,8 +146,6 @@ func (d *decoder) parseMapData() {
 				}
 
 				rd.keys = append(rd.keys, ke)
-
-				insideBracket = false
 			default:
 				// checking if not a number, 0-9 is 48-57 in byte, see for yourself fmt.Println('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
 				if insideBracket && (k[i] > 57 || k[i] < 48) {
