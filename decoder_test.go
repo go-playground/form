@@ -2179,6 +2179,47 @@ func TestNestedArrayPerformance(t *testing.T) {
 	}
 }
 
+func TestDecodeSharedCollectionPrefixes(t *testing.T) {
+	type itemName string
+	type item struct {
+		Name itemName
+		Tags []string
+	}
+	type request struct {
+		Orders []map[string]item
+	}
+
+	values := url.Values{
+		"Orders[0][one]":      {"unused"},
+		"Orders[0][one].Name": {"apple"},
+		"Orders[0][one].Tags": {"red", "green"},
+		"Orders[0][two].Name": {"pear"},
+		"Orders[1][one].Name": {"plum"},
+	}
+	want := request{Orders: []map[string]item{
+		{"one": {Name: "apple", Tags: []string{"red", "green"}}, "two": {Name: "pear"}},
+		{"one": {Name: "plum"}},
+	}}
+
+	decoder := NewDecoder()
+	calls := 0
+	decoder.RegisterCustomTypeFunc(func(vals []string) (interface{}, error) {
+		calls++
+		return itemName(vals[0]), nil
+	}, itemName(""))
+
+	var got request
+	if err := decoder.Decode(&got, values); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+	if calls != 3 {
+		t.Fatalf("decoded %d item names, want 3", calls)
+	}
+}
+
 func BenchmarkNestedArrayDecode100(b *testing.B) {
 	type NestedBar struct {
 		Bazs   []string          `form:"bazs"`
