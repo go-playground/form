@@ -45,18 +45,7 @@ func parseBool(str string) (bool, error) {
 	return false, &strconv.NumError{Func: "ParseBool", Num: str, Err: strconv.ErrSyntax}
 }
 
-// hasValue determines if a reflect.Value is it's default value
+// hasValue reports whether field holds a non-zero value.
 func hasValue(field reflect.Value) bool {
-	switch field.Kind() {
-	case reflect.Slice, reflect.Map, reflect.Pointer, reflect.Interface, reflect.Chan, reflect.Func:
-		return !field.IsNil()
-	default:
-		if !field.IsValid() {
-			return false
-		}
-		if !field.Type().Comparable() {
-			return true
-		}
-		return !field.IsZero()
-	}
+	return field.IsValid() && !field.IsZero()
 }
