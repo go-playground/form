@@ -23,6 +23,7 @@ It has the following features:
 
 Common Questions
 
+- Can I decode HTTP headers? Yes. Pass `url.Values(r.Header)` to `Decode` and use `form` tags that match the stored header keys exactly. For example, `headers.Set("x-page", "3")` stores the key as `X-Page`. See the [HTTP header example](example_header_test.go) for repeated values.
 - Does it support encoding.TextUnmarshaler? No because TextUnmarshaler only accepts []byte but posted values can have multiple values, so is not suitable.
 - Mixing `array/slice` with `array[idx]/slice[idx]`, in which order are they parsed? `array/slice` then `array[idx]/slice[idx]`
 
